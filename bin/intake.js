@@ -59,6 +59,27 @@ function loadSubmitted() {
   return byKey;
 }
 
+// Exact key first; else the same patient + amount within ±14 days counts as already filed
+// (invoice issue date vs treatment date often differ by a few days). Returns claim id or null.
+function findSubmitted(byKey, patient, date, amount) {
+  const amt = Math.round(Number(amount));
+  const exact = byKey[`${patient}|${date}|${amt}`];
+  if (exact) return exact;
+  const toDay = d => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ''); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1]) / 864e5 : null; };
+  const day = toDay(date); if (day == null) return null;
+  for (const [k, id] of Object.entries(byKey)) {
+    const [p, d, a] = k.split('|');
+    if (p === patient && Number(a) === amt && Math.abs(toDay(d) - day) <= 14) return `${id}, near match ${d}`;
+  }
+  return null;
+}
+
+// Allianz reimburses paid invoices. An invoice that still shows an amount due (Zbývá uhradit > 0)
+// is held until it is paid: a reissued paid copy arrives, or a bank confirmation sits in confirmations/.
+function paymentIssue(parsed, conf) {
+  return parsed.paid === false && !conf ? 'unpaid (Zbývá uhradit > 0) — pay it, then re-pull the paid copy or add the bank confirmation to confirmations/' : null;
+}
+
 function buildPlan() {
   if (!fs.existsSync(INTAKE)) fs.mkdirSync(INTAKE, { recursive: true });
   const confByVs = indexConfirmations();
@@ -102,12 +123,14 @@ function buildPlan() {
 
     // Already filed in a previous claim? (matched by patient + date + amount against history.)
     if (submitted && parsed.amount !== '?' && parsed.date !== '?') {
-      const already = submitted[`${parsed.patientName}|${parsed.date}|${Math.round(Number(parsed.amount))}`];
+      const already = findSubmitted(submitted, parsed.patientName, parsed.date, parsed.amount);
       if (already) issues.push(`already submitted (claim ${already})`);
     }
 
     const patient = cfg.patients[parsed.patientName];
     const conf = parsed.vs && confByVs[parsed.vs] ? confByVs[parsed.vs] : null;
+    const unpaid = paymentIssue(parsed, conf);
+    if (unpaid) issues.push(unpaid);
     plan.push({ file: f, full, parsed, cls, patient, conf, issues });
   }
   dedupeByVs(plan);
@@ -168,10 +191,10 @@ async function fileClaim(ready, submit) {
       docs: e.cls.docs,
     };
     let r;
-    try { r = await portal.addInvoice(page, cfg, inv); }
+    try { r = await portal.addInvoiceAI(page, cfg, inv); }
     catch (err) { console.log(`  ✗ ${e.file}: ${err.message.split('\n')[0]} — stopping, ${filed.length} saved so far`); break; }
     if (r.saveDisabled) { console.log(`  ✗ ${e.file}: save disabled (invalid: ${r.invalid.join(',') || '?'}) — stopping, ${filed.length} saved so far`); break; }
-    await portal.saveInvoice(page);
+    await portal.saveInvoice(page, cfg);
     console.log(`  ✓ ${e.parsed.patientName} ${e.parsed.amount} ${e.cls.typeKey}`);
     filed.push(e);
   }
@@ -190,7 +213,7 @@ async function fileClaim(ready, submit) {
 }
 
 // Exposed for the self-check test; also lets other tools reuse the pure helpers.
-module.exports = { dedupeByVs, loadSubmitted };
+module.exports = { dedupeByVs, loadSubmitted, findSubmitted, paymentIssue };
 
 if (require.main === module) (async () => {
   const plan = buildPlan();
