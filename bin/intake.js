@@ -5,6 +5,7 @@
  *   node bin/intake.js              Dry run: parse + classify everything in intake/, print the plan.
  *   node bin/intake.js --file       Fill a claim in the portal (stops at the overview for review).
  *   node bin/intake.js --submit     Fill + submit + relabel source threads + move PDFs to _processed/.
+ *   ... --submit --note "text"     Also fill the claim's Additional information box (max 250 chars).
  *
  * Each invoice is parsed (patient, date, amount, treatment), classified, and matched
  * to required supplementary docs (dental plan, RTG, prescription, ...) from config.
@@ -203,6 +204,10 @@ async function fileClaim(ready, submit) {
 
   if (!submit) { console.log('\n--file mode: stopped at overview. Review in Chrome, then re-run with --submit.'); await browser.close(); return; }
 
+  // --note "text": the overview's "Additional information" box (250 chars), e.g. to tie documents
+  // in this claim to an older claim that is waiting for further information
+  const ni = process.argv.indexOf('--note');
+  if (ni > 0 && process.argv[ni + 1]) await page.locator('textarea').first().fill(process.argv[ni + 1].slice(0, 250));
   const claimNo = await portal.submitClaim(page);
   console.log(`\n✅ Submitted — claim ${claimNo}`);
   // move filed PDFs to _processed/
