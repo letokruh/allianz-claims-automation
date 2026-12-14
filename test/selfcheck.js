@@ -111,4 +111,13 @@ ok('distinct faktura numbers are not deduped', () => {
   assert.strictEqual(plan[0].issues.length + plan[1].issues.length, 0);
 });
 
+ok('gmail-pull skips messages already in _processed', () => {
+  const os = require('os'), fs = require('fs'), path = require('path');
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'proc-'));
+  fs.writeFileSync(path.join(d, '1a2751bd_0_Doklad.pdf'), '');
+  const set = require('../bin/gmail-pull.js').processedPrefixes(d);
+  assert.ok(set.has('1a2751bd') && !set.has('1a2751be'));
+  assert.strictEqual(require('../bin/gmail-pull.js').processedPrefixes(path.join(d, 'nope')).size, 0);
+});
+
 console.log(`\nAll ${n} checks passed.`);

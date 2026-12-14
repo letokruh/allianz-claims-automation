@@ -13,6 +13,13 @@ const path = require('path');
 const C = require('../lib/config');
 const gmail = require('../lib/gmail');
 
+const fs = require('fs');
+
+function processedPrefixes(dir) {
+  return new Set((fs.existsSync(dir) ? fs.readdirSync(dir) : []).map(f => f.split('_')[0]));
+}
+if (require.main !== module) { module.exports = { processedPrefixes }; return; }
+
 const cfg = C.load();
 const INTAKE = path.join(cfg._root, 'intake');
 const extra = process.argv[2] || 'newer_than:13m';
@@ -21,7 +28,10 @@ const query = `label:${cfg.gmail.todoLabelName || '_todo'} has:attachment ${extr
 // Paid ("uhrazené") copies and forwarded therapist invoices often skip the _todo label:
 // config.gmail.extraQueries adds them, e.g. "from:schill.cz has:attachment".
 const queries = [query, ...(cfg.gmail.extraQueries || []).map(q => `${q} ${extra}`)];
-const ids = [...new Set(queries.flatMap(q => gmail.listMessages(q, 100)))];
+// extraQueries ignore labels, so a filed message would come back: skip ids already in _processed/
+// (files there are named <first 8 chars of the message id>_<n>_<name>).
+const done = processedPrefixes(path.join(INTAKE, '_processed'));
+const ids = [...new Set(queries.flatMap(q => gmail.listMessages(q, 100)))].filter(id => !done.has(id.slice(0, 8)));
 console.log(`Query: ${query}\n${ids.length} message(s) with attachments.`);
 let total = 0;
 for (const id of ids) {
