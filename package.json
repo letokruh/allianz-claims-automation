@@ -30,7 +30,8 @@
     "report": "node bin/report.js",
     "track": "node bin/policy.js && node bin/crawl.js && node bin/report.js",
     "push-google": "node bin/sheets-push.js",
-    "test": "node test/selfcheck.js"
+    "test": "node test/selfcheck.js",
+    "keepalive": "node bin/keepalive.js"
   },
   "dependencies": {
     "exceljs": "^4.4.0",

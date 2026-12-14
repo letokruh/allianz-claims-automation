@@ -97,6 +97,16 @@ node bin/intake.js --submit        # fills + submits + moves PDFs to intake/_pro
 node bin/reconcile.js              # prints claims history (id / date / status) to verify they landed
 ```
 
+### Portal flow (Dec 2026)
+Allianz moved claim submission to a new flow (`/claim-submission/ai/…`): invoice first (patient,
+one uploader for the invoice and its supporting documents, currency, claimed amount, free-text
+reason), then the payee step, then an overview where SUBMIT CLAIM files it. `intake.js` drives
+this flow (`portal.addInvoiceAI`); the old field-by-field driver (`portal.addInvoice`) stays for
+reference. Submission can spin for up to a minute before the claim number appears.
+
+Keep the session alive between runs with `npm run keepalive` (reloads the tab every 4 minutes
+while it sits on the claims list; leaves a claim in progress alone).
+
 ### What `intake.js` handles automatically
 - **Right patient, not the payer or the dentist.** The patient is read from the invoice recipient
   (Odběratel / Bill to), matched on full-name aliases — so a treating clinician who shares a first
@@ -109,7 +119,11 @@ node bin/reconcile.js              # prints claims history (id / date / status) 
 - **Orthodontic supplementary docs.** Orthodontic treatment requires a **dental/treatment plan** and
   **OPG panoramic X-ray/intra-oral photos** upload. List them in `treatmentTypes.orthodontic.requiredDocs`
   and map the files per patient in `supplementaryDocs`; intake attaches them to the right upload slots.
-- **Mixed invoice formats.** Dates are parsed across the `DD.MM.YYYY` / `D.M.YYYY` / `D/M/YYYY` /
+- **Unpaid invoices are held.** An invoice that still shows *Zbývá uhradit* > 0 is not filed
+  until it is paid (a reissued paid copy, or a bank confirmation in `confirmations/`).
+- **Near matches count as filed.** Same patient and amount within ±14 days of an invoice already
+  in `data/claims.json` is reported as already submitted (issue date vs treatment date differ).
+- **Mixed invoice formats.** Dates are parsed across the `DD.MM.YYYY` / `D.M.YYYY` / `D/M/YYYY` / `YYYY-MM-DD` /
   `Invoice date:` variants; classification tolerates the intra-word spaces `pdftotext` sometimes injects.
 
 Run the logic self-check any time with `npm test` (no portal or network needed).

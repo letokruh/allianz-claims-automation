@@ -17,3 +17,4 @@ archive/
 # macOS / scratch
 .DS_Store
 *.py
+.tmp/

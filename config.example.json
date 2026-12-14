@@ -56,7 +56,7 @@
 
   "_treatmentTypesNote": "keyword-scored → the exact portal category + sub-treatment (subtype) + diagnosis reason. Orthodontic needs a dental plan + X-ray upload; list them in requiredDocs and map files in supplementaryDocs. See reference/allianz-portal-reference.json for every valid category/subtype.",
   "treatmentTypes": {
-    "orthodontic":   { "category": "Dental Expenses", "subtype": "Orthodontic treatment",     "reason": "Teeth misalignment",   "requiredDocs": ["dentalPlan", "xray"], "keywords": ["invisalign", "oblouk", "niti", "ortodont", "retainer", "rovnátk", "aparát"] },
+    "orthodontic":   { "category": "Dental Expenses", "subtype": "Orthodontic treatment",     "reason": "Teeth misalignment",   "requiredDocs": ["dentalPlan", "xray"], "keywords": ["invisalign", "oblouk", "niti", "ortodont", "retainer", "retenč", "rovnátk", "aparát"] },
     "routineDental": { "category": "Dental Expenses", "subtype": "Routine Dental Treatment",   "reason": "Dental Treatment",     "requiredDocs": [],                     "keywords": ["zubního kamene", "hygiena", "preventivní", "prohlídka", "bitewing", "výplň", "extrakce", "rtg", "ošetř", "pedostom", "stomatolog", "citliv", "zubn"] },
     "psychotherapy": { "category": "Doctor Visit",    "subtype": "Psychotherapy consultation", "reason": null,                   "requiredDocs": [],                     "keywords": ["psychoterap", "psychotherapy", "terapeutick", "terapie", "sezení", "session", "poradensk"] },
     "physiotherapy": { "category": "Doctor Visit",    "subtype": "Physiotherapy",              "reason": null,                   "requiredDocs": [],                     "keywords": ["fyzioterap", "physiotherap", "rehabilit"] },

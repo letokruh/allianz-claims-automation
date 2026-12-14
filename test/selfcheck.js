@@ -5,7 +5,7 @@ const assert = require('assert');
 const path = require('path');
 const { matchPatientInText, extractDate } = require('../lib/pdf');
 const { classify } = require('../lib/classify');
-const { dedupeByVs } = require('../bin/intake');
+const { dedupeByVs, findSubmitted, paymentIssue } = require('../bin/intake');
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log('  ✓', name); };
@@ -42,6 +42,7 @@ ok('single-digit Czech D.M.YYYY', () => assert.strictEqual(extractDate('Datum vy
 ok('slash D/M/YYYY', () => assert.strictEqual(extractDate('Datum vystavení: 29/6/2026'), '29/06/2026'));
 ok('two-digit taxable-supply date', () => assert.strictEqual(extractDate('Datum uskut. zdaň. plnění: 16.06.2025'), '16/06/2025'));
 ok('English Invoice date', () => assert.strictEqual(extractDate('Invoice date: 02.07.2025'), '02/07/2025'));
+ok('ISO Invoice date YYYY-MM-DD (Klimešová)', () => assert.strictEqual(extractDate('Invoice date:            2025-03-20'), '20/03/2025'));
 ok('no date → ?', () => assert.strictEqual(extractDate('no dates here'), '?'));
 
 console.log('classification (whitespace-tolerant against mangled pdftotext output):');
@@ -54,6 +55,38 @@ ok('RTG + prohlídka → routineDental', () => {
 ok('psychoterapie → psychotherapy', () => {
   assert.strictEqual(classify({ items: [], raw: 'individuální psychoterapie' }, cfg).typeKey, 'psychotherapy');
 });
+
+ok('shipped config: Schill "O 38 - Retenční deska" (retainer plate) → orthodontic', () => {
+  const ex = require('../config.example.json');
+  const c = { ...cfg, treatmentTypes: ex.treatmentTypes };
+  assert.strictEqual(classify({ items: [], raw: 'O 38 - Retenční deska 1 13 120,00 Kč' }, c).typeKey, 'orthodontic');
+});
+
+console.log('already-filed check (exact, then ±14 days on same patient + amount):');
+ok('issue date 3 days before filed treatment date → already filed', () => {
+  const sub = { 'Pavlina|24/01/2025|2706': 'C31362290' };
+  assert.match(findSubmitted(sub, 'Pavlina', '21/01/2025', '2706'), /C31362290/);
+});
+ok('same amount a month later is a new invoice', () => {
+  const sub = { 'Agnes|03/11/2026|1442': 'C1' };
+  assert.strictEqual(findSubmitted(sub, 'Agnes', '23/11/2026', '1442'), null);
+});
+ok('other patient, same date and amount → not filed', () => {
+  assert.strictEqual(findSubmitted({ 'Eliza|01/12/2026|2706': 'C1' }, 'Pavlina', '01/12/2026', '2706'), null);
+});
+
+console.log('portal ai-flow reason text:');
+ok('subtype + reason, capped at 100 chars', () => {
+  const { reasonText } = require('../lib/portal');
+  assert.strictEqual(reasonText({ subtype: 'Orthodontic treatment', reason: 'Teeth misalignment' }), 'Orthodontic treatment - Teeth misalignment');
+  assert.strictEqual(reasonText({ category: 'Doctor Visit', subtype: 'Psychotherapy consultation', reason: null }), 'Psychotherapy consultation');
+  assert.ok(reasonText({ subtype: 'x'.repeat(90), reason: 'y'.repeat(30) }).length <= 100);
+});
+
+console.log('payment (unpaid invoices are held):');
+ok('amount still due, no confirmation → held', () => assert.match(paymentIssue({ paid: false }, null), /unpaid/));
+ok('amount due but bank confirmation present → ok', () => assert.strictEqual(paymentIssue({ paid: false }, 'c.pdf'), null));
+ok('paid, or no payment field (therapist invoice) → ok', () => { assert.strictEqual(paymentIssue({ paid: true }, null), null); assert.strictEqual(paymentIssue({ paid: null }, null), null); });
 
 console.log('dedup by faktura number (keeps the paid copy):');
 ok('unpaid original flagged duplicate of paid receipt', () => {
