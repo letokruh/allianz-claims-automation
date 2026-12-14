@@ -18,7 +18,10 @@ const INTAKE = path.join(cfg._root, 'intake');
 const extra = process.argv[2] || 'newer_than:13m';
 const query = `label:${cfg.gmail.todoLabelName || '_todo'} has:attachment ${extra}`;
 
-const ids = gmail.listMessages(query, 100);
+// Paid ("uhrazené") copies and forwarded therapist invoices often skip the _todo label:
+// config.gmail.extraQueries adds them, e.g. "from:schill.cz has:attachment".
+const queries = [query, ...(cfg.gmail.extraQueries || []).map(q => `${q} ${extra}`)];
+const ids = [...new Set(queries.flatMap(q => gmail.listMessages(q, 100)))];
 console.log(`Query: ${query}\n${ids.length} message(s) with attachments.`);
 let total = 0;
 for (const id of ids) {

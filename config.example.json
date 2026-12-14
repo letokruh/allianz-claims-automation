@@ -17,7 +17,7 @@
   },
 
   "gmail": {
-    "todoLabelName": "_todo",
+    "todoLabelName": "_todo", "extraQueries": ["from:your-clinic.example has:attachment"],
     "todoLabelId": "Label_XXXXXXXXXXXXXXXXX",
     "hotovoLabelId": "Label_YYYYYYYYYYYYYYYYY"
   },
