@@ -75,6 +75,10 @@ ok('other patient, same date and amount → not filed', () => {
   assert.strictEqual(findSubmitted({ 'Eliza|01/12/2026|2706': 'C1' }, 'Pavlina', '01/12/2026', '2706'), null);
 });
 
+console.log('invoice number (used as VS to pair a bank confirmation):');
+ok('Klimešová "Faktura číslo: 582026" → 582026', () => assert.strictEqual(require('../lib/pdf').invoiceNumber('   Faktura číslo:     582026\n   Variabilní symbol:'), '582026'));
+ok('Schill "DOKLAD Č. 2260006616" → 2260006616', () => assert.strictEqual(require('../lib/pdf').invoiceNumber('FAKTURA - DAŇOVÝ DOKLAD Č. 2260006616'), '2260006616'));
+
 console.log('portal ai-flow reason text:');
 ok('subtype + reason, capped at 100 chars', () => {
   const { reasonText } = require('../lib/portal');
